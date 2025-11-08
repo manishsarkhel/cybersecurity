@@ -1,5 +1,6 @@
 import streamlit as st
 import time
+import random  # Import the random module
 
 # --- Game Scenarios ---
 # This dictionary holds the entire game's logic.
@@ -33,17 +34,17 @@ SCENARIOS = {
             {
                 'text': "Connect it. We need to show progress. Accept the risk.",
                 'next_id': 'scenario_2',
-                'effect': {'budget': 0, 'security': -20, 'production': 5, 'log': "High risk accepted. Unpatched XP system is now on the network."}
+                'effect': {'budget': 0, 'security': -20, 'production': 5, 'log': "High risk accepted. Unpatched XP system is now on the network.", 'ceo_confidence': 5}
             },
             {
                 'text': "Deny the connection. Pay $100,000 to upgrade the HMI.",
                 'next_id': 'scenario_2',
-                'effect': {'budget': -100000, 'security': 15, 'production': -5, 'log': "Production delayed, but a major vulnerability was eliminated."}
+                'effect': {'budget': -100000, 'security': 15, 'production': -5, 'log': "Production delayed, but a major vulnerability was eliminated.", 'ceo_confidence': -15}
             },
             {
                 'text': "Buy a $15,000 segmentation firewall to put *between* the XP machine and the network.",
                 'next_id': 'scenario_2',
-                'effect': {'budget': -15000, 'security': 10, 'production': 0, 'log': "Good compromise. The HMI is 'air-gapped' by a firewall."}
+                'effect': {'budget': -15000, 'security': 10, 'production': 0, 'log': "Good compromise. The HMI is 'air-gapped' by a firewall.", 'ceo_confidence': 0}
             }
         ]
     },
@@ -57,17 +58,17 @@ SCENARIOS = {
             {
                 'text': "It's fine. They are *inside* our network. No one will find them.",
                 'next_id': 'scenario_3',
-                'effect': {'budget': 0, 'security': -30, 'production': 0, 'log': "Massive vulnerability. 500 open doors are now on the network."}
+                'effect': {'budget': 0, 'security': -30, 'production': 0, 'log': "Massive vulnerability. 500 open doors are now on the network.", 'ceo_confidence': 0}
             },
             {
                 'text': "Pay $25,000 in overtime to have a team manually change every password.",
                 'next_id': 'scenario_3',
-                'effect': {'budget': -25000, 'security': 20, 'production': -2, 'log': "Passwords hardened. A tedious but critical fix."}
+                'effect': {'budget': -25000, 'security': 20, 'production': -2, 'log': "Passwords hardened. A tedious but critical fix.", 'ceo_confidence': -5}
             },
             {
                 'text': "Tell the vendor they won't get their final payment until *they* fix it.",
                 'next_id': 'scenario_3',
-                'effect': {'budget': 0, 'security': 5, 'production': -5, 'log': "Vendor is furious. Project timeline is slipping."}
+                'effect': {'budget': 0, 'security': 5, 'production': -5, 'log': "Vendor is furious. Project timeline is slipping.", 'ceo_confidence': -10}
             }
         ]
     },
@@ -81,12 +82,12 @@ SCENARIOS = {
             {
                 'text': "Approve it. The vendor is a partner. We need the AI updates.",
                 'next_id': 'check_phishing_event',
-                'effect': {'budget': 0, 'security': -25, 'production': 5, 'log': "A direct port from the internet to the factory is open."}
+                'effect': {'budget': 0, 'security': -25, 'production': 5, 'log': "A direct port from the internet to the factory is open.", 'ceo_confidence': 5}
             },
             {
                 'text': "Approve, but spend $50,000 on a secure VPN & Multi-Factor Authentication (MFA).",
                 'next_id': 'check_phishing_event',
-                'effect': {'budget': -50000, 'security': 10, 'production': 2, 'log': "Secure remote access established. Expensive but safe."}
+                'effect': {'budget': -50000, 'security': 10, 'production': 2, 'log': "Secure remote access established. Expensive but safe.", 'ceo_confidence': 0}
             }
         ]
     },
@@ -146,29 +147,29 @@ SCENARIOS = {
             {'text': "Restart Game", 'next_id': 'start', 'effect': {'budget': 0, 'security': 0, 'production': 0}}
         ]
     },
-    'win_good': {
+    'game_over_confidence': {
         'text': """
-        **PROJECT LAUNCHED (GOOD ENDING)**
+        **GAME OVER: VOTE OF NO CONFIDENCE**
         
-        The phishing attack was **CONTAINED** by your security measures! 
+        The CEO is tired of your constant project delays and budget overruns. 
         
-        The firewall you installed on Line 3 (or the lack of default passwords) stopped the attacker's "pivot" from IT to OT. 
+        While you were focused on security, you lost the trust of the management team.
         
-        Production is humming, you're within budget, and the factory is secure. The CEO calls you a "digital hero."
+        You've been fired for "not being a team player."
         """,
         'choices': [
-            {'text': "Play Again", 'next_id': 'start', 'effect': {'budget': 0, 'security': 0, 'production': 0}}
+            {'text': "Restart Game", 'next_id': 'start', 'effect': {'budget': 0, 'security': 0, 'production': 0}}
         ]
     },
-    'win_perfect': {
+    'game_won': {
         'text': """
-        **PROJECT LAUNCHED (PERFECT ENDING)**
+        **PROJECT LAUNCHED!**
         
-        You navigated every challenge perfectly. The phishing attack was stopped, the factory is secure, production is high, and you saved the company money!
+        The phishing attack was **CONTAINED**!
         
-        You are a true **Cyber-Resilient CISO**. 
+        The attacker's probe was stopped by your security measures. The board is thrilled.
         
-        You've been promoted to Senior VP.
+        Let's review your final performance score...
         """,
         'choices': [
             {'text': "Play Again", 'next_id': 'start', 'effect': {'budget': 0, 'security': 0, 'production': 0}}
@@ -181,8 +182,9 @@ SCENARIOS = {
 def initialize_game():
     """Sets or resets the game state in Streamlit's session."""
     st.session_state.budget = 500000
-    st.session_state.security = 50  # Start with a baseline
+    st.session_state.security = 40  # Start with a lower baseline to make it harder
     st.session_state.production = 50 # Start with a baseline
+    st.session_state.ceo_confidence = 70 # Start with the CEO being skeptical
     st.session_state.current_scenario_id = 'start'
     st.session_state.log_messages = ["--- Game Log Initialized ---"]
 
@@ -197,6 +199,7 @@ def handle_choice(choice):
     st.session_state.budget += effect.get('budget', 0)
     st.session_state.security += effect.get('security', 0)
     st.session_state.production += effect.get('production', 0)
+    st.session_state.ceo_confidence += effect.get('ceo_confidence', 0)
     
     # Add a log message
     if 'log' in effect:
@@ -205,17 +208,19 @@ def handle_choice(choice):
     # Check for game-ending conditions
     if st.session_state.budget < 0:
         st.session_state.current_scenario_id = 'game_over_budget'
+    elif st.session_state.ceo_confidence < 30:
+        st.session_state.current_scenario_id = 'game_over_confidence'
     elif choice['next_id'] == 'resolve_phishing':
         # This is the key logic check after the phishing event
-        if st.session_state.security < 50:
+        attack_strength = random.randint(40, 70) # The attack's "roll"
+        defense_strength = st.session_state.security
+        st.session_state.log_messages.append(f"Phishing Event: Attack Strength: {attack_strength} vs. Your Security: {defense_strength}")
+
+        if defense_strength < attack_strength:
             st.session_state.current_scenario_id = 'game_over_ransomware'
             st.session_state.production = 0
         else:
-            # Check for a perfect score
-            if st.session_state.security > 80 and st.session_state.production > 50 and st.session_state.budget > 300000:
-                 st.session_state.current_scenario_id = 'win_perfect'
-            else:
-                 st.session_state.current_scenario_id = 'win_good'
+            st.session_state.current_scenario_id = 'game_won'
     elif choice['next_id'] == 'start':
         # Reset the game
         initialize_game()
@@ -247,14 +252,9 @@ with st.sidebar:
     st.metric(label="Security Score", value=f"{st.session_state.security} / 100", delta_color=security_color)
     st.metric(label="Production Efficiency", value=f"{st.session_state.production}%", delta_color=production_color)
     
-    st.divider()
+    ceo_color = "normal" if st.session_state.ceo_confidence >= 50 else "inverse"
+    st.metric(label="CEO Confidence", value=f"{st.session_state.ceo_confidence} / 100", delta_color=ceo_color)
     
-    # Security Log
-    st.subheader("Security Log")
-    log_container = st.container(height=300)
-    for msg in reversed(st.session_state.log_messages):
-        log_container.write(f"- {msg}")
-        
     st.divider()
     st.button("Restart Game", on_click=initialize_game, use_container_width=True)
 
@@ -265,6 +265,23 @@ scenario = SCENARIOS[st.session_state.current_scenario_id]
 
 # Display scenario text
 main_container.markdown(scenario['text'])
+
+# Display final score
+if st.session_state.current_scenario_id == 'game_won':
+    st.balloons()
+    final_score = (st.session_state.budget) + (st.session_state.security * 1000) + (st.session_state.production * 500) + (st.session_state.ceo_confidence * 200)
+    
+    st.subheader("Final CISO Score")
+    st.metric(label="Total Score", value=f"{final_score:,.0f}")
+    
+    st.markdown(f"""
+    **Score Breakdown:**
+    - **Budget Bonus:** ${st.session_state.budget:,.0f}
+    - **Security Bonus:** {st.session_state.security} x 1,000 = {st.session_state.security * 1000:,.0f}
+    - **Production Bonus:** {st.session_state.production} x 500 = {st.session_state.production * 500:,.0f}
+    - **Confidence Bonus:** {st.session_state.ceo_confidence} x 200 = {st.session_state.ceo_confidence * 200:,.0f}
+    """)
+
 main_container.divider()
 
 # Display choices
